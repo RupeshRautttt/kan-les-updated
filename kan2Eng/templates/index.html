@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kannada Lens — handwriting &amp; print to English</title>
+  <meta name="description" content="Read handwritten or printed Kannada from a photo and get an English translation line by line. Runs locally.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230E3B2E'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23E8C173' font-family='Noto Sans Kannada,sans-serif'%3E%E0%B2%95%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..600&family=Inter:wght@400;500;600;700&family=Noto+Sans+Kannada:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Kannada Lens home">
+      <span class="mark">ಕ</span>
+      <span class="brand-text">
+        <strong>Kannada Lens</strong>
+        <small>handwriting · print · translation</small>
+      </span>
+    </a>
+    <div class="topbar-right">
+      <span class="pill pill--quiet">Runs on this machine</span>
+      <span id="model-status" class="status is-loading" role="status" aria-live="polite">
+        <i aria-hidden="true"></i><span id="status-text">Checking models…</span>
+      </span>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow">ಕನ್ನಡ → English · HOG + SVM · KNN · Random Forest</p>
+      <h1>Read Kannada the way<br><em>it was actually written.</em></h1>
+      <p class="lede">
+        Photograph a notebook page, a letter, a menu or a sign. Kannada Lens segments each
+        glyph, describes it with HOG features, classifies it with a traditional ML model, and
+        sets the English meaning beside the Kannada.
+      </p>
+      <ul class="chips">
+        <li>HOG + SVM / KNN / Random Forest</li>
+        <li>IndicOCR baseline, side by side</li>
+        <li>Nothing leaves your device</li>
+      </ul>
+    </section>
+
+    <section class="workspace" aria-label="Workspace">
+      <article class="panel viewer">
+        <div class="toolbar">
+          <div id="segmented" class="segmented" data-mode="photo" role="tablist" aria-label="Input source">
+            <button class="seg is-active" data-mode="photo" role="tab" aria-selected="true">Upload</button>
+            <button class="seg" data-mode="camera" role="tab" aria-selected="false">Camera</button>
+            <span class="seg-thumb" aria-hidden="true"></span>
+          </div>
+          <div class="toolbar-right">
+            <label class="switch" for="contrast">
+              <input id="contrast" type="checkbox">
+              <span class="switch-track" aria-hidden="true"><span class="switch-dot"></span></span>
+              <span class="switch-text">Lift contrast</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="stage" class="stage" data-empty="true">
+          <video id="video" playsinline muted hidden></video>
+          <img id="preview" alt="The Kannada page being read" hidden>
+          <canvas id="overlay" aria-hidden="true"></canvas>
+
+          <button id="dropzone" class="dropzone" type="button">
+            <span class="dropzone-mark">ಕ</span>
+            <span class="dropzone-title">Drop a Kannada page here</span>
+            <span class="dropzone-hint">or click to browse · JPG, PNG, WebP up to 12 MB</span>
+            <span class="dropzone-cta">Choose an image</span>
+          </button>
+
+          <div id="busy" class="busy" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <strong>Reading Kannada…</strong>
+            <span class="busy-sub">layout → handwriting recognition → translation</span>
+            <span id="elapsed" class="busy-time mono">0.0 s</span>
+          </div>
+
+          <div class="stage-actions">
+            <button id="reset" class="ghost" hidden>Choose another</button>
+          </div>
+        </div>
+
+        <div class="stage-footer">
+          <span id="message" role="status" aria-live="polite">Ready when you are.</span>
+          <span id="timings" class="mono">OCR — · EN —</span>
+        </div>
+        <input id="file" type="file" accept="image/*" hidden>
+      </article>
+
+      <aside class="panel results" aria-label="Translation">
+        <header class="results-head">
+          <div>
+            <h2>Translation</h2>
+            <p id="count">No pages read yet</p>
+          </div>
+          <div class="actions">
+            <button id="compare" class="icon-btn" type="button" disabled>Compare</button>
+            <button id="copy" class="icon-btn" type="button" disabled>Copy</button>
+            <button id="download" class="icon-btn" type="button" disabled>Save</button>
+          </div>
+        </header>
+        <ol id="lines" class="lines">
+          <li class="empty-lines">
+            <span class="empty-lines-mark">ಅ</span>
+            <strong>Kannada and English, side by side.</strong>
+            <p>Every passage the model finds appears here. Hover a line to see where it sits on the page.</p>
+          </li>
+        </ol>
+        <section id="comparison" class="comparison" hidden aria-label="Recognition engine comparison">
+          <header class="comparison-head">
+            <h3>Engine comparison</h3>
+            <button id="comparison-close" class="link-btn" type="button">Hide</button>
+          </header>
+          <div id="comparison-rows" class="comparison-rows"></div>
+        </section>
+        <footer class="privacy">
+          <strong>Private by design.</strong>
+          The photo is decoded in memory. The OCR model reads a temporary copy in the system temp
+          folder that is deleted before the response is returned.
+        </footer>
+      </aside>
+    </section>
+
+    <section class="steps" aria-label="How it works">
+      <article class="step">
+        <span class="step-no mono">01</span>
+        <h3>Segment, then describe</h3>
+        <p>OpenCV flattens uneven light, thresholds the page and groups strokes into glyph cells, keeping vowel signs with their base.</p>
+      </article>
+      <article class="step">
+        <span class="step-no mono">02</span>
+        <h3>Traditional ML decides</h3>
+        <p>HOG captures stroke direction and shape; a trained SVM, KNN or Random Forest classifies each glyph. IndicOCR stays as a baseline for comparison.</p>
+      </article>
+      <article class="step">
+        <span class="step-no mono">03</span>
+        <h3>Translated, not transliterated</h3>
+        <p>IndicTrans2 200M translates each passage into natural English. Kannada stays in its own script above the translation.</p>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Kannada Lens · HOG + SVM/KNN/RF · IndicTrans2, local inference</span>
+    <span class="mono">ಕನ್ನಡ → english</span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>
